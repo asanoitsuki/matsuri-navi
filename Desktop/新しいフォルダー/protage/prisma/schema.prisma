@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String  @id @default(cuid())
+  name     String
+  role     String
+  email    String? @unique
+  passcode String?
+
+  activities ActivityLog[]
+  files      File[]
+
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id      String   @id @default(cuid())
+  userId  String
+  date    DateTime
+  type    String
+  subject String?
+  unit    String?
+  keep    String?
+  problem String?
+  try     String?
+  xp      Int      @default(0)
+
+  user  User   @relation(fields: [userId], references: [id])
+  files File[]
+
+  createdAt DateTime @default(now())
+}
+
+model File {
+  id         String @id @default(cuid())
+  userId     String
+  activityId String
+  fileType   String
+  url        String
+
+  user     User        @relation(fields: [userId], references: [id])
+  activity ActivityLog @relation(fields: [activityId], references: [id])
+
+  createdAt DateTime @default(now())
+}
