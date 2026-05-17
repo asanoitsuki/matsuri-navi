@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { PostCard } from '@/components/post/PostCard'
 import { PostModal } from '@/components/post/PostModal'

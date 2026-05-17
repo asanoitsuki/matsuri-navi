@@ -1,4 +1,4 @@
-import { format, isToday, isThisWeek, parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { ja } from 'date-fns/locale'
 import { type Category, CATEGORY_COLORS } from '@/types'
 

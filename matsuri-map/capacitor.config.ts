@@ -10,12 +10,14 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'automatic',
     backgroundColor: '#ffffff',
+    preferredContentMode: 'mobile',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
       backgroundColor: '#E63946',
       showSpinner: false,
+      launchFadeOutDuration: 500,
     },
     StatusBar: {
       style: 'Light',

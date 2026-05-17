@@ -8,7 +8,7 @@ import {
 import Image from 'next/image'
 import { Post, Comment } from '@/types'
 import { CategoryBadge, TodayBadge } from '@/components/ui/Badge'
-import { formatDateRange, isEventToday, formatDate } from '@/lib/utils'
+import { formatDateRange, isEventToday } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'

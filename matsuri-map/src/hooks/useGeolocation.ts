@@ -34,7 +34,7 @@ export function useGeolocation() {
           loading: false,
         })
       },
-      (error) => {
+      () => {
         setState(prev => ({
           ...prev,
           error: '位置情報の取得に失敗しました',
