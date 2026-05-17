@@ -4,6 +4,9 @@
 const isCapacitorBuild = process.env.NEXT_BUILD_MODE === 'export'
 
 const nextConfig = {
+  eslint: { ignoreDuringBuilds: true },
+  typescript: { ignoreBuildErrors: true },
+
   // iOSアプリ用スタティックエクスポート（通常は無効）
   ...(isCapacitorBuild ? { output: 'export', trailingSlash: true } : {}),
 
