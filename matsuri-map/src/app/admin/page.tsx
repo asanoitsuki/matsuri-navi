@@ -21,7 +21,6 @@ interface ReportWithPost {
 export default function AdminPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
-  const supabase = createClient()
   const [reports, setReports] = useState<ReportWithPost[]>([])
   const [posts, setPosts] = useState<Post[]>([])
   const [activeTab, setActiveTab] = useState<'reports' | 'posts'>('reports')
@@ -41,6 +40,7 @@ export default function AdminPage() {
 
   const fetchData = async () => {
     setDataLoading(true)
+    const supabase = createClient()
     if (activeTab === 'reports') {
       const { data } = await supabase
         .from('reports')
@@ -60,6 +60,7 @@ export default function AdminPage() {
 
   const deletePost = async (postId: string) => {
     if (!confirm('この投稿を削除しますか？')) return
+    const supabase = createClient()
     const { error } = await supabase.from('posts').delete().eq('id', postId)
     if (!error) {
       toast.success('削除しました')
@@ -69,6 +70,7 @@ export default function AdminPage() {
   }
 
   const dismissReport = async (reportId: string) => {
+    const supabase = createClient()
     await supabase.from('reports').delete().eq('id', reportId)
     setReports(r => r.filter(rep => rep.id !== reportId))
     toast.success('通報を却下しました')

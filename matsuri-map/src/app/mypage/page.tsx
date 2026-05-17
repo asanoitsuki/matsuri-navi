@@ -6,8 +6,8 @@ import {
   FileText, Heart, Bookmark, Shield
 } from 'lucide-react'
 import Image from 'next/image'
+import loadDynamic from 'next/dynamic'
 import { PostCard } from '@/components/post/PostCard'
-import { PostModal } from '@/components/post/PostModal'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
@@ -16,13 +16,14 @@ import { Post } from '@/types'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 
+const PostModal = loadDynamic(() => import('@/components/post/PostModal').then(m => m.PostModal), { ssr: false })
+
 export default function MyPage() {
   const { user, loading, signInWithGoogle, signOut } = useAuth()
   const [myPosts, setMyPosts] = useState<Post[]>([])
   const [postsLoading, setPostsLoading] = useState(true)
   const [selectedPost, setSelectedPost] = useState<Post | null>(null)
   const [activeTab, setActiveTab] = useState<'posts' | 'likes'>('posts')
-  const supabase = createClient()
 
   useEffect(() => {
     if (!user) { setPostsLoading(false); return }
@@ -33,6 +34,7 @@ export default function MyPage() {
     if (!user) return
     setPostsLoading(true)
 
+    const supabase = createClient()
     if (activeTab === 'posts') {
       const { data } = await supabase
         .from('posts')

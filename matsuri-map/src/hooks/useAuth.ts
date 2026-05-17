@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { User as SupabaseUser } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { User } from '@/types'
@@ -9,9 +9,12 @@ export function useAuth() {
   const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const supabase = createClient()
+  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
 
   useEffect(() => {
+    const supabase = createClient()
+    supabaseRef.current = supabase
+
     const getUser = async () => {
       const { data: { user: authUser } } = await supabase.auth.getUser()
       setSupabaseUser(authUser)
@@ -49,6 +52,7 @@ export function useAuth() {
   }, [])
 
   const signInWithGoogle = async () => {
+    const supabase = supabaseRef.current ?? createClient()
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -58,6 +62,7 @@ export function useAuth() {
   }
 
   const signOut = async () => {
+    const supabase = supabaseRef.current ?? createClient()
     await supabase.auth.signOut()
   }
 

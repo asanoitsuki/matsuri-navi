@@ -29,7 +29,6 @@ export function PostModal({ post, onClose }: PostModalProps) {
   const [reportReason, setReportReason] = useState('')
   const [showReportForm, setShowReportForm] = useState(false)
   const { user } = useAuth()
-  const supabase = createClient()
 
   useEffect(() => {
     if (!post) return
@@ -42,6 +41,7 @@ export function PostModal({ post, onClose }: PostModalProps) {
 
   const fetchComments = async () => {
     if (!post) return
+    const supabase = createClient()
     const { data } = await supabase
       .from('comments')
       .select('*, users(id, username, avatar_url)')
@@ -52,19 +52,31 @@ export function PostModal({ post, onClose }: PostModalProps) {
 
   const handleLike = async () => {
     if (!user) { toast.error('ログインが必要です'); return }
+    const supabase = createClient()
     if (isLiked) {
-      await supabase.from('likes').delete().match({ user_id: user.id, post_id: post!.id })
+      await Promise.all([
+        supabase.from('likes').delete().match({ user_id: user.id, post_id: post!.id }),
+        supabase.from('saves').delete().match({ user_id: user.id, post_id: post!.id }),
+      ])
       setIsLiked(false)
+      setIsSaved(false)
       setLikesCount(c => c - 1)
+      toast.success('お気に入りから削除しました')
     } else {
-      await supabase.from('likes').insert({ user_id: user.id, post_id: post!.id })
+      await Promise.all([
+        supabase.from('likes').insert({ user_id: user.id, post_id: post!.id }),
+        supabase.from('saves').insert({ user_id: user.id, post_id: post!.id }),
+      ])
       setIsLiked(true)
+      setIsSaved(true)
       setLikesCount(c => c + 1)
+      toast.success('お気に入りに追加しました ❤️')
     }
   }
 
   const handleSave = async () => {
     if (!user) { toast.error('ログインが必要です'); return }
+    const supabase = createClient()
     if (isSaved) {
       await supabase.from('saves').delete().match({ user_id: user.id, post_id: post!.id })
       setIsSaved(false)
@@ -80,6 +92,7 @@ export function PostModal({ post, onClose }: PostModalProps) {
     if (!user) { toast.error('ログインが必要です'); return }
     if (!commentText.trim()) return
     setSubmittingComment(true)
+    const supabase = createClient()
     const { error } = await supabase.from('comments').insert({
       user_id: user.id,
       post_id: post!.id,
@@ -95,6 +108,7 @@ export function PostModal({ post, onClose }: PostModalProps) {
   const handleReport = async () => {
     if (!user) { toast.error('ログインが必要です'); return }
     if (!reportReason.trim()) return
+    const supabase = createClient()
     await supabase.from('reports').insert({
       user_id: user.id,
       post_id: post!.id,
@@ -171,6 +185,20 @@ export function PostModal({ post, onClose }: PostModalProps) {
         {/* スクロールコンテンツ */}
         <div className="flex-1 overflow-y-auto">
           <div className="p-4 space-y-4">
+            {/* 投稿者 */}
+            {post.users && (
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
+                  {post.users.avatar_url ? (
+                    <Image src={post.users.avatar_url} alt="" width={28} height={28} className="object-cover" />
+                  ) : (
+                    <span className="text-xs font-bold text-gray-500">{post.users.username?.[0]?.toUpperCase() || 'U'}</span>
+                  )}
+                </div>
+                <span className="text-xs text-gray-500 font-medium">{post.users.username || 'ユーザー'}</span>
+              </div>
+            )}
+
             {/* タイトル & アクション */}
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-xl font-bold text-matsuri-dark leading-tight flex-1">{post.title}</h2>

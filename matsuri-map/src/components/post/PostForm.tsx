@@ -39,7 +39,6 @@ const categories: { value: Category; label: string; color: string }[] = [
 export function PostForm() {
   const { user } = useAuth()
   const router = useRouter()
-  const supabase = createClient()
   const [images, setImages] = useState<File[]>([])
   const [imagePreviews, setImagePreviews] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
@@ -143,7 +142,7 @@ export function PostForm() {
     )
   }
 
-  const uploadOneImage = async (postId: string, file: File): Promise<string | null> => {
+  const uploadOneImage = async (supabase: ReturnType<typeof createClient>, postId: string, file: File): Promise<string | null> => {
     const ext = file.name.split('.').pop() || 'jpg'
     const path = `posts/${postId}/${Date.now()}.${ext}`
     try {
@@ -162,10 +161,11 @@ export function PostForm() {
   const onSubmit = async (data: FormData) => {
     if (!user) { toast.error('ログインが必要です'); return }
     setSubmitting(true)
+    const supabase = createClient()
     try {
       const postId = crypto.randomUUID()
       const imageUrls = images.length > 0
-        ? (await Promise.all(images.map(f => uploadOneImage(postId, f)))).filter((u): u is string => u !== null)
+        ? (await Promise.all(images.map(f => uploadOneImage(supabase, postId, f)))).filter((u): u is string => u !== null)
         : []
 
       const { error } = await Promise.race([

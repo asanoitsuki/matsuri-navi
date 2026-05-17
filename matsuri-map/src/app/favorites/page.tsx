@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { Bookmark } from 'lucide-react'
+import loadDynamic from 'next/dynamic'
 import { PostCard } from '@/components/post/PostCard'
-import { PostModal } from '@/components/post/PostModal'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { Header } from '@/components/layout/Header'
 import { useAuth } from '@/hooks/useAuth'
@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/Button'
 import { createClient } from '@/lib/supabase/client'
 import { Post } from '@/types'
 
+const PostModal = loadDynamic(() => import('@/components/post/PostModal').then(m => m.PostModal), { ssr: false })
+
 export default function FavoritesPage() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth()
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedPost, setSelectedPost] = useState<Post | null>(null)
-  const supabase = createClient()
 
   useEffect(() => {
     if (!user) { setLoading(false); return }
@@ -27,6 +28,7 @@ export default function FavoritesPage() {
     if (!user) return
     setLoading(true)
 
+    const supabase = createClient()
     const { data } = await supabase
       .from('saves')
       .select(`

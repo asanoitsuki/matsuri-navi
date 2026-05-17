@@ -1,28 +1,32 @@
 'use client'
 
+export const dynamic = 'force-dynamic'
+
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
+import loadDynamic from 'next/dynamic'
 import { PostCard } from '@/components/post/PostCard'
-import { PostModal } from '@/components/post/PostModal'
-import { BottomNav } from '@/components/layout/BottomNav'
 import { usePosts } from '@/hooks/usePosts'
 import { Post, FilterState, Category, CATEGORY_LABELS } from '@/types'
 import { useDebounce } from '@/hooks/useDebounce'
 
+const PostModal = loadDynamic(() => import('@/components/post/PostModal').then(m => m.PostModal), { ssr: false })
+const BottomNav = loadDynamic(() => import('@/components/layout/BottomNav').then(m => m.BottomNav), { ssr: false })
+
 const defaultFilters: FilterState = {
-  period: 'all',
+  period: 'upcoming',
   categories: [],
   nearMe: false,
   searchQuery: '',
 }
 
-const categories: Category[] = ['matsuri', 'yatai', 'event', 'kitchen_car']
+const categories: Category[] = ['matsuri', 'yatai', 'hanabi', 'event']
 
 const categoryColors: Record<Category, string> = {
   matsuri: 'bg-red-500 text-white',
   yatai: 'bg-orange-400 text-white',
+  hanabi: 'bg-violet-500 text-white',
   event: 'bg-blue-500 text-white',
-  kitchen_car: 'bg-green-600 text-white',
 }
 
 export default function SearchPage() {
@@ -31,17 +35,18 @@ export default function SearchPage() {
   const [selectedPost, setSelectedPost] = useState<Post | null>(null)
   const debouncedQuery = useDebounce(query, 400)
 
+  const hasFilter = debouncedQuery.length > 0 || selectedCategory !== null
   const filters: FilterState = {
     ...defaultFilters,
     searchQuery: debouncedQuery,
     categories: selectedCategory ? [selectedCategory] : [],
   }
 
-  const { posts, loading } = usePosts(filters)
+  // クエリもカテゴリも選択されていない場合はfetchしない
+  const { posts, loading } = usePosts(filters, null, null, !hasFilter)
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-gray-50">
-      {/* ヘッダー */}
       <header className="bg-white sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center gap-3 px-4 py-3">
           <div className="flex-1 flex items-center gap-2 bg-gray-100 rounded-2xl px-3 py-2.5">
@@ -54,10 +59,14 @@ export default function SearchPage() {
               className="flex-1 bg-transparent text-sm text-gray-700 placeholder-gray-400 outline-none"
               autoFocus
             />
+            {query.length > 0 && (
+              <button onClick={() => setQuery('')}>
+                <X size={15} className="text-gray-400" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* カテゴリタブ */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-3">
           <button
             onClick={() => setSelectedCategory(null)}
@@ -85,18 +94,21 @@ export default function SearchPage() {
         </div>
       </header>
 
-      {/* 結果 */}
       <div className="flex-1 overflow-y-auto p-4" style={{ paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
-        {loading ? (
+        {!hasFilter ? (
+          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <span className="text-4xl mb-3">🔍</span>
+            <p className="text-sm font-medium">キーワードまたはカテゴリで検索</p>
+            <p className="text-xs mt-1">祭り・場所名・イベント名など</p>
+          </div>
+        ) : loading ? (
           <div className="flex items-center justify-center h-40">
             <div className="w-8 h-8 border-2 border-matsuri-red border-t-transparent rounded-full animate-spin" />
           </div>
         ) : posts.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
-            <span className="text-4xl mb-3">🔍</span>
-            <p className="text-sm">
-              {query ? `"${query}" の結果が見つかりません` : 'キーワードを入力して検索'}
-            </p>
+            <span className="text-4xl mb-3">😢</span>
+            <p className="text-sm">「{query || CATEGORY_LABELS[selectedCategory!]}」の結果が見つかりません</p>
           </div>
         ) : (
           <>

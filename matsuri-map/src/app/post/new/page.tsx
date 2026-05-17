@@ -1,11 +1,15 @@
 'use client'
 
+export const dynamic = 'force-dynamic'
+
 import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { PostForm } from '@/components/post/PostForm'
-import { BottomNav } from '@/components/layout/BottomNav'
+import loadDynamic from 'next/dynamic'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
+
+const PostForm = loadDynamic(() => import('@/components/post/PostForm').then(m => m.PostForm), { ssr: false })
+const BottomNav = loadDynamic(() => import('@/components/layout/BottomNav').then(m => m.BottomNav), { ssr: false })
 
 export default function NewPostPage() {
   const { user, loading, signInWithGoogle } = useAuth()
@@ -51,7 +55,7 @@ export default function NewPostPage() {
       </header>
 
       {/* フォーム */}
-      <div className="flex-1 overflow-y-auto p-4" style={{ paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4" style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom))' }}>
         <PostForm />
       </div>
 

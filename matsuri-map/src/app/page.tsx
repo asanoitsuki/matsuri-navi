@@ -3,20 +3,29 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useCallback, useEffect } from 'react'
-import dynamic from 'next/dynamic'
+import loadDynamic from 'next/dynamic'
 import { FilterBar } from '@/components/filter/FilterBar'
-import { PostModal } from '@/components/post/PostModal'
 import { PostCard } from '@/components/post/PostCard'
-import { BottomNav } from '@/components/layout/BottomNav'
-import { Header } from '@/components/layout/Header'
 import { usePosts } from '@/hooks/usePosts'
 import { useGeolocation } from '@/hooks/useGeolocation'
 import { Post, FilterState } from '@/types'
 import { ChevronUp, List, Map } from 'lucide-react'
 
-const MapView = dynamic(
+const MapView = loadDynamic(
   () => import('@/components/map/MapView').then(m => m.MapView),
   { ssr: false, loading: () => <div className="w-full h-full bg-gray-100 animate-pulse" /> }
+)
+const Header = loadDynamic(
+  () => import('@/components/layout/Header').then(m => m.Header),
+  { ssr: false }
+)
+const BottomNav = loadDynamic(
+  () => import('@/components/layout/BottomNav').then(m => m.BottomNav),
+  { ssr: false }
+)
+const PostModal = loadDynamic(
+  () => import('@/components/post/PostModal').then(m => m.PostModal),
+  { ssr: false }
 )
 
 const defaultFilters: FilterState = {
