@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>祭りナビ - MatsuriNavi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <!-- 全国実在祭り・屋台データ (758件) -->
+    <script src="events-data.js"></script>
+    <script src="events-extra.js"></script>
+    <script src="events-yatai.js"></script>
+    <!-- Google Identity Services -->
+    <meta name="google-signin-client_id" content="982642152853-sj2t98l3obh57gu7ftpadivtc3kdck46.apps.googleusercontent.com">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+        body { background-color:#000; color:#fff; font-family:'Plus Jakarta Sans','Noto Sans JP',sans-serif; }
+        .app-container { max-width:430px; height:100vh; margin:0 auto; background-color:#0B0F19; position:relative; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 0 40px rgba(0,0,0,0.9); }
+        .tab-content { flex:1; overflow-y:auto; display:none; padding-bottom:120px; }
+        .tab-content.active { display:flex; flex-direction:column; }
+        .custom-marker { background:#0B0F19; border:2px solid #FF3040; border-radius:50%; text-align:center; line-height:28px; font-size:16px; box-shadow:0 4px 12px rgba(255,48,64,0.4); }
+        .marker-cluster-small,.marker-cluster-medium,.marker-cluster-large { background-color:rgba(255,48,64,0.25) !important; }
+        .marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div { background-color:rgba(255,48,64,0.85) !important; color:#fff !important; font-weight:800; font-size:12px; }
+        ::-webkit-scrollbar { display:none; }
+        .floating-nav { position:absolute; left:20px; right:20px; display:flex; justify-content:space-around; align-items:center; z-index:4000; background:rgba(10,14,26,0.82); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px); border-radius:9999px; border:1px solid rgba(255,255,255,0.09); box-shadow:0 8px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06); padding:8px 12px; bottom:calc(1.25rem + env(safe-area-inset-bottom,0px)); }
+        .date-badge { display:inline-flex; align-items:center; gap:5px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); border-radius:9999px; padding:4px 12px; font-size:11px; font-weight:700; color:#38BDF8; }
+        .event-card { margin:0 12px 12px; background:rgba(20,24,36,0.95); border:1px solid rgba(255,255,255,0.06); border-radius:20px; overflow:hidden; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+
+    <!-- ヘッダー -->
+    <div class="bg-[#0B0F19]/90 backdrop-blur-md px-4 py-3 flex justify-between items-center z-[1000] border-b border-gray-900">
+        <h2 class="text-2xl font-extrabold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-300">MatsuriNavi</h2>
+        <select id="regionSelector" onchange="changeRegionFilter(this.value)" class="bg-[#1F2937]/60 text-white px-3 py-1.5 rounded-full font-bold text-xs border border-gray-800 outline-none cursor-pointer">
+            <option value="全国">🗺️ 全国758件</option>
+            <option value="北海道・東北">❄️ 北海道・東北</option>
+            <option value="関東">🗼 関東</option>
+            <option value="中部">🗻 中部</option>
+            <option value="近畿">⛩️ 近畿</option>
+            <option value="中国・四国">🌊 中国・四国</option>
+            <option value="九州・沖縄">🌴 九州・沖縄</option>
+        </select>
+    </div>
+
+    <!-- マップタブ -->
+    <div id="tab-map" class="tab-content active h-full relative">
+        <div class="absolute top-3 left-0 right-0 z-[1000] flex gap-2 px-4 overflow-x-auto pb-2">
+            <button onclick="filterCategory('全体')" class="cat-chip bg-white text-black px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-md">全体</button>
+            <button onclick="filterCategory('祭り')" class="cat-chip bg-[#1F2937]/90 text-gray-300 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">🏮 祭り</button>
+            <button onclick="filterCategory('花火')" class="cat-chip bg-[#1F2937]/90 text-gray-300 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">🎆 花火</button>
+            <button onclick="filterCategory('屋台')" class="cat-chip bg-[#1F2937]/90 text-gray-300 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">🍡 屋台</button>
+        </div>
+        <div id="map" class="w-full h-full"></div>
+    </div>
+
+    <!-- タイムラインタブ -->
+    <div id="tab-search" class="tab-content bg-[#000000]">
+        <div id="searchList" class="flex flex-col w-full"></div>
+    </div>
+
+    <!-- マイページタブ -->
+    <div id="tab-mypage" class="tab-content bg-[#0B0F19] p-4">
+        <div id="loggedOutView" class="flex flex-col items-center justify-center h-full text-center p-6">
+            <i class="fa-solid fa-user-ninja text-5xl text-gray-700 mb-4"></i>
+            <h4 class="text-base font-bold mb-1">あなた専用のマイカレンダー</h4>
+            <p class="text-gray-500 text-xs mb-6 max-w-[280px]">サインインすると、保存データがクラウドに保存されます。</p>
+            <button onclick="triggerLogin()" class="bg-gradient-to-r from-[#FF3040] to-[#FF7000] text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg">1秒でサインインする</button>
+        </div>
+        <div id="loggedInView" class="hidden flex flex-col h-full">
+            <div class="flex items-center gap-5 mb-6 px-2">
+                <img id="profileAvatar" src="" class="w-16 h-16 rounded-full object-cover border-2 border-[#FF3040] hidden">
+                <div id="profileAvatarFallback" class="w-16 h-16 rounded-full bg-gradient-to-tr from-gray-700 to-gray-900 flex items-center justify-center text-2xl border-2 border-[#0B0F19]">👤</div>
+                <div>
+                    <h4 id="profileName" class="font-bold text-lg">---</h4>
+                    <p id="profileEmail" class="text-xs text-[#FF7000] font-semibold truncate max-w-[180px]"></p>
+                </div>
+            </div>
+            <div class="flex border-b border-gray-900 mb-4">
+                <button onclick="switchMyPageSubTab('calendar')" id="subTabCal" class="flex-1 py-2.5 text-center font-bold text-xs text-[#FF3040] border-b-2 border-[#FF3040]">📅 スケジュール</button>
+                <button onclick="switchMyPageSubTab('liked')" id="subTabLike" class="flex-1 py-2.5 text-center font-bold text-xs text-gray-500">❤️ いいね</button>
+            </div>
+            <div id="myPageList" class="flex flex-col gap-3 overflow-y-auto h-full px-1"></div>
+        </div>
+    </div>
+
+    <!-- 詳細ボトムシート -->
+    <div id="detailBottomSheet" class="absolute bottom-0 left-0 right-0 bg-[#0B0F19] border-t border-gray-900 rounded-t-[2.5rem] p-6 z-[6000] transform translate-y-full transition-transform duration-300 ease-out shadow-2xl">
+        <div class="w-12 h-1.5 bg-gray-700 rounded-full mx-auto mb-5" onclick="closeBottomSheet()"></div>
+        <img id="sheetImage" src="" class="w-full h-44 object-cover rounded-2xl mb-4" alt="画像">
+        <div class="flex items-center justify-between mb-3">
+            <span id="sheetDate" class="date-badge"><i class="fa-solid fa-calendar-days"></i> 開催日未定</span>
+            <span id="sheetScore" class="shrink-0 bg-gradient-to-r from-[#FF7000] to-[#FF3040] text-white text-[10px] font-extrabold px-3 py-1.5 rounded-full">🔥 9200</span>
+        </div>
+        <h3 id="sheetName" class="text-xl font-extrabold text-white tracking-tight mb-2">イベント名</h3>
+        <p id="sheetDesc" class="text-gray-400 text-xs leading-relaxed mb-5">詳細文</p>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+            <a id="sheetWebBtn" href="#" target="_blank" class="bg-[#1F2937] text-white py-3 rounded-xl font-bold text-xs text-center flex items-center justify-center gap-1.5 border border-gray-800"><i class="fa-solid fa-globe"></i> WEB検索</a>
+            <button onclick="launchNav()" class="bg-[#10B981] text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-location-arrow"></i> ナビ起動</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <button id="sheetLikeBtn" onclick="toggleLikeClick()" class="border border-gray-800 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-regular fa-heart"></i> いいね</button>
+            <button id="sheetCalBtn" onclick="toggleCalClick()" class="bg-white text-black py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-calendar-plus"></i> カレンダー登録</button>
+        </div>
+    </div>
+
+    <!-- ログインモーダル -->
+    <div id="loginPromptModal" class="absolute inset-0 bg-black/80 z-[7000] hidden flex-col justify-end backdrop-blur-sm">
+        <div class="bg-[#0B0F19] rounded-t-[2.5rem] p-6 text-center border-t border-gray-900">
+            <div class="w-12 h-1 bg-gray-700 rounded-full mx-auto mb-5" onclick="closeLoginPrompt()"></div>
+            <h3 class="text-xl font-extrabold mb-1">❤️ コレクションを保存</h3>
+            <p class="text-gray-400 text-xs mb-6 max-w-[280px] mx-auto">サインインすると、マイページに保存されます。</p>
+            <button onclick="triggerGoogleLogin()" class="w-full h-12 bg-white text-black font-bold rounded-xl flex items-center justify-center gap-2 text-sm"><i class="fa-brands fa-google text-base"></i> Googleでサインイン</button>
+            <!-- GIS renderButton フォールバック -->
+            <div id="gisButtonContainer" class="hidden flex justify-center mt-3"></div>
+        </div>
+    </div>
+
+    <!-- ナビゲーションバー（フローティング） -->
+    <div class="floating-nav">
+        <button onclick="switchTab('map')" id="navMap" class="nav-btn text-[#FF3040] flex flex-col items-center justify-center gap-1 w-16 h-12 rounded-2xl transition-all duration-200">
+            <i class="fa-solid fa-compass text-xl"></i>
+            <span class="text-[9px] font-bold">マップ</span>
+        </button>
+        <button onclick="switchTab('search')" id="navSearch" class="nav-btn text-gray-500 flex flex-col items-center justify-center gap-1 w-16 h-12 rounded-2xl transition-all duration-200">
+            <i class="fa-solid fa-square-rss text-xl"></i>
+            <span class="text-[9px] font-bold">タイムライン</span>
+        </button>
+        <button onclick="switchTab('mypage')" id="navMypage" class="nav-btn text-gray-500 flex flex-col items-center justify-center gap-1 w-16 h-12 rounded-2xl transition-all duration-200">
+            <i class="fa-solid fa-user text-xl"></i>
+            <span class="text-[9px] font-bold">マイページ</span>
+        </button>
+    </div>
+
+</div>
+
+<script>
+    let currentRegionName = "全国";
+    let map;
+    let markerLayer;
+    let activeCategory = "全体";
+    let isLoggedIn = false;
+    let likedIds = [];
+    let calendarIds = [];
+    let currentSelectedEvent = null;
+    let currentMyPageSubTab = "calendar";
+
+    // region別の中心座標
+    const regionCenters = {
+        "北海道・東北": [40.5, 141.0, 6],
+        "関東":         [35.8, 139.7, 8],
+        "中部":         [35.8, 137.5, 7],
+        "近畿":         [34.7, 135.5, 8],
+        "中国・四国":   [34.0, 133.0, 7],
+        "九州・沖縄":   [31.5, 130.5, 7],
+    };
+
+    // GIS ライブラリのロード完了時に呼ばれる公式コールバック
+    window.onGoogleLibraryLoad = initGoogleSignIn;
+
+    window.onload = function() {
+        // GIS がすでにロード済みの場合（キャッシュ等）
+        if (window.google?.accounts?.id) initGoogleSignIn();
+
+        // events-data.js で window.allEvents がセット済み
+        map = L.map('map', { zoomControl: false }).setView([36.5, 137.5], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        markerLayer = L.markerClusterGroup({
+            maxClusterRadius: 70,
+            showCoverageOnHover: false,
+            spiderfyOnMaxZoom: true,
+            zoomToBoundsOnClick: true,
+            chunkedLoading: true
+        });
+        map.addLayer(markerLayer);
+        renderMapMarkers();
+        renderSearchList();
+    };
+
+    function changeRegionFilter(region) {
+        currentRegionName = region;
+        if (region === "全国") {
+            map.setView([36.5, 137.5], 5);
+        } else {
+            const c = regionCenters[region];
+            if (c) map.setView([c[0], c[1]], c[2]);
+        }
+        renderMapMarkers();
+        renderSearchList();
+    }
+
+    function renderMapMarkers() {
+        markerLayer.clearLayers();
+        const emojis = { '祭り': '🏮', '花火': '🎆', '屋台': '🍡' };
+        const events = window.allEvents || [];
+        events.filter(e => {
+            const matchRegion = (currentRegionName === "全国" || e.region === currentRegionName);
+            const matchCat = (activeCategory === "全体" || e.category === activeCategory);
+            return matchRegion && matchCat;
+        }).forEach(ev => {
+            const icon = L.divIcon({
+                html: emojis[ev.category] || '📍',
+                className: 'custom-marker',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            const marker = L.marker([ev.lat, ev.lng], { icon });
+            marker.on('click', () => openBottomSheet(ev));
+            markerLayer.addLayer(marker);
+        });
+    }
+
+    function renderSearchList() {
+        const container = document.getElementById('searchList');
+        container.innerHTML = "<div class='h-3'></div>";
+        const events = window.allEvents || [];
+        const filtered = events.filter(e => currentRegionName === "全国" || e.region === currentRegionName);
+        filtered.slice(0, 200).forEach(ev => {
+            const catEmoji = { '祭り': '🏮', '花火': '🎆', '屋台': '🍡', '文化': '🎭' }[ev.category] || '📍';
+            const card = document.createElement('div');
+            card.className = "event-card";
+            card.innerHTML = `
+                <div class="relative cursor-pointer" onclick="openBottomSheetById('${ev.id}')">
+                    <img src="${ev.imageUrl}" class="w-full h-44 object-cover" loading="lazy" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+                    <span class="absolute top-3 left-3 text-[10px] font-extrabold text-white bg-black/50 backdrop-blur-sm px-2.5 py-1 rounded-full border border-white/20">${catEmoji} ${ev.category}</span>
+                    <span class="absolute top-3 right-3 text-[10px] font-extrabold text-white bg-gradient-to-r from-[#FF7000] to-[#FF3040] px-2.5 py-1 rounded-full">🔥 ${ev.heatScore}</span>
+                </div>
+                <div class="p-4">
+                    <h4 class="text-sm font-extrabold text-white tracking-wide mb-2">${ev.name}</h4>
+                    <div class="date-badge mb-3" style="width:fit-content">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>${ev.date}</span>
+                    </div>
+                    <p class="text-xs text-gray-400 leading-relaxed mb-3">${ev.description}</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-white/5">
+                        <span class="text-[10px] text-gray-500 font-bold"><i class="fa-solid fa-location-dot mr-1"></i>${ev.region}</span>
+                        <div class="flex items-center gap-4 text-lg text-gray-500">
+                            <i class="fa-regular fa-heart cursor-pointer hover:text-pink-400 transition-colors" onclick="openBottomSheetById('${ev.id}')"></i>
+                            <i class="fa-regular fa-calendar-plus cursor-pointer hover:text-white transition-colors" onclick="openBottomSheetById('${ev.id}')"></i>
+                        </div>
+                    </div>
+                </div>`;
+            container.appendChild(card);
+        });
+    }
+
+    function openBottomSheetById(id) {
+        const ev = (window.allEvents || []).find(e => e.id === id);
+        if (ev) openBottomSheet(ev);
+    }
+
+    function filterCategory(cat) {
+        activeCategory = cat;
+        document.querySelectorAll('.cat-chip').forEach(btn => {
+            const isActive = btn.innerText.trim().includes(cat) || (cat === "全体" && btn.innerText.trim() === "全体");
+            btn.className = isActive
+                ? "cat-chip bg-white text-black px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-md"
+                : "cat-chip bg-[#1F2937]/90 text-gray-300 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap";
+        });
+        renderMapMarkers();
+    }
+
+    function openBottomSheet(event) {
+        currentSelectedEvent = event;
+        document.getElementById('sheetImage').src = event.imageUrl;
+        document.getElementById('sheetName').innerText = event.name;
+        document.getElementById('sheetDate').innerHTML = `<i class="fa-solid fa-calendar-days"></i> ${event.date}`;
+        document.getElementById('sheetScore').innerText = "🔥 " + event.heatScore;
+        document.getElementById('sheetDesc').innerText = event.description;
+        document.getElementById('sheetWebBtn').href = event.eventUrl;
+        updateSheetButtons();
+        document.getElementById('detailBottomSheet').classList.remove('translate-y-full');
+    }
+
+    function closeBottomSheet() {
+        document.getElementById('detailBottomSheet').classList.add('translate-y-full');
+    }
+
+    function launchNav() {
+        if (!currentSelectedEvent) return;
+        window.open(`https://www.google.com/maps/search/?api=1&query=${currentSelectedEvent.lat},${currentSelectedEvent.lng}`, '_blank');
+    }
+
+    function updateSheetButtons() {
+        if (!currentSelectedEvent) return;
+        const isLiked = likedIds.includes(currentSelectedEvent.id);
+        const isCal = calendarIds.includes(currentSelectedEvent.id);
+        const likeBtn = document.getElementById('sheetLikeBtn');
+        likeBtn.className = isLiked
+            ? "border border-pink-500 text-pink-500 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-pink-500/5"
+            : "border border-gray-800 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5";
+        likeBtn.innerHTML = isLiked
+            ? `<i class="fa-solid fa-heart"></i> いいね済`
+            : `<i class="fa-regular fa-heart"></i> いいね`;
+        const calBtn = document.getElementById('sheetCalBtn');
+        calBtn.className = isCal
+            ? "bg-gradient-to-r from-green-600 to-emerald-500 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
+            : "bg-white text-black py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5";
+        calBtn.innerHTML = isCal
+            ? `<i class="fa-solid fa-calendar-check"></i> 予定追加済`
+            : `<i class="fa-solid fa-calendar-plus"></i> カレンダー登録`;
+    }
+
+    function toggleLikeClick() {
+        if (!isLoggedIn) { openLoginPrompt(); return; }
+        const id = currentSelectedEvent.id;
+        likedIds = likedIds.includes(id) ? likedIds.filter(i => i !== id) : [...likedIds, id];
+        updateSheetButtons();
+        renderMyPageList();
+    }
+
+    function toggleCalClick() {
+        if (!isLoggedIn) { openLoginPrompt(); return; }
+        const id = currentSelectedEvent.id;
+        calendarIds = calendarIds.includes(id) ? calendarIds.filter(i => i !== id) : [...calendarIds, id];
+        updateSheetButtons();
+        renderMyPageList();
+    }
+
+    function openLoginPrompt() {
+        document.getElementById('loginPromptModal').classList.remove('hidden');
+        document.getElementById('loginPromptModal').classList.add('flex');
+    }
+    function closeLoginPrompt() {
+        document.getElementById('loginPromptModal').classList.add('hidden');
+        document.getElementById('loginPromptModal').classList.remove('flex');
+    }
+    function triggerLogin() { openLoginPrompt(); }
+
+    // ── Google Identity Services ──────────────────────────────────────
+    const GOOGLE_CLIENT_ID = '982642152853-sj2t98l3obh57gu7ftpadivtc3kdck46.apps.googleusercontent.com';
+
+    function initGoogleSignIn() {
+        if (!window.google?.accounts?.id) return;
+        google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredential,
+            auto_select: false,
+            cancel_on_tap_outside: true,
+        });
+    }
+
+    function triggerGoogleLogin() {
+        if (!window.google?.accounts?.id) {
+            alert('Google認証の読み込み中です。少し待ってから再試行してください。');
+            return;
+        }
+        google.accounts.id.prompt(notification => {
+            // prompt が表示できない場合（ブラウザが One Tap をブロック等）は
+            // renderButton で代替表示する
+            if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+                google.accounts.id.renderButton(
+                    document.getElementById('gisButtonContainer'),
+                    { theme: 'filled_black', size: 'large', width: 280 }
+                );
+                document.getElementById('gisButtonContainer').classList.remove('hidden');
+            }
+        });
+    }
+
+    function handleGoogleCredential(response) {
+        try {
+            const payload = JSON.parse(atob(response.credential.split('.')[1]));
+            onGoogleLoginSuccess({
+                name: payload.name || payload.email.split('@')[0],
+                email: payload.email,
+                picture: payload.picture || '',
+            });
+        } catch (e) {
+            console.error('GIS credential decode error', e);
+        }
+    }
+
+    function onGoogleLoginSuccess(user) {
+        isLoggedIn = true;
+        closeLoginPrompt();
+        // プロフィール更新
+        document.getElementById('profileName').textContent = user.name;
+        document.getElementById('profileEmail').textContent = user.email;
+        if (user.picture) {
+            const avatar = document.getElementById('profileAvatar');
+            avatar.src = user.picture;
+            avatar.classList.remove('hidden');
+            document.getElementById('profileAvatarFallback').classList.add('hidden');
+        }
+        document.getElementById('loggedOutView').classList.add('hidden');
+        document.getElementById('loggedInView').classList.remove('hidden');
+        // ログイン直後のイベントに自動いいね
+        if (currentSelectedEvent && !likedIds.includes(currentSelectedEvent.id)) {
+            likedIds.push(currentSelectedEvent.id);
+            updateSheetButtons();
+        }
+        renderMyPageList();
+    }
+
+    function renderMyPageList() {
+        const container = document.getElementById('myPageList');
+        container.innerHTML = "";
+        const targetIds = (currentMyPageSubTab === "calendar") ? calendarIds : likedIds;
+        const displayEvents = (window.allEvents || []).filter(e => targetIds.includes(e.id));
+        if (displayEvents.length === 0) {
+            container.innerHTML = `<p class="text-center text-gray-600 text-xs py-12">お気に入りデータがありません。</p>`;
+            return;
+        }
+        displayEvents.forEach(ev => {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-3 bg-[#1F2937]/40 border border-gray-900 p-2.5 rounded-xl cursor-pointer";
+            row.onclick = () => openBottomSheet(ev);
+            row.innerHTML = `
+                <img src="${ev.imageUrl}" class="w-12 h-12 object-cover rounded-lg" loading="lazy" />
+                <div class="flex-1 min-w-0">
+                    <h5 class="text-sm font-bold text-white truncate">${ev.name}</h5>
+                    <p class="text-[9px] text-[#38BDF8] font-bold"><i class="fa-regular fa-calendar-days"></i> ${ev.date}</p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-gray-700 pr-2 text-xs"></i>`;
+            container.appendChild(row);
+        });
+    }
+
+    function switchMyPageSubTab(type) {
+        currentMyPageSubTab = type;
+        document.getElementById('subTabCal').className = "flex-1 py-2.5 text-center font-bold text-xs " + (type === "calendar" ? "text-[#FF3040] border-b-2 border-[#FF3040]" : "text-gray-500");
+        document.getElementById('subTabLike').className = "flex-1 py-2.5 text-center font-bold text-xs " + (type === "liked" ? "text-[#FF3040] border-b-2 border-[#FF3040]" : "text-gray-500");
+        renderMyPageList();
+    }
+
+    function switchTab(tabName) {
+        closeBottomSheet();
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.getElementById('tab-' + tabName).classList.add('active');
+        ['map','search','mypage'].forEach(name => {
+            const btn = document.getElementById('nav' + name.charAt(0).toUpperCase() + name.slice(1));
+            if (btn) {
+                btn.classList.toggle('text-[#FF3040]', name === tabName);
+                btn.classList.toggle('text-gray-600', name !== tabName);
+            }
+        });
+        if (tabName === 'map' && map) setTimeout(() => map.invalidateSize(), 200);
+    }
+</script>
+</body>
+</html>
